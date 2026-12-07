@@ -1593,7 +1593,7 @@
   <div id="appleHudTooltip" role="tooltip" aria-hidden="true"></div>
 
   <!-- Editorial Gallery Plaque & Live Tree Sway Telemetry -->
-  <div id="editorialPlaque" role="button" tabindex="0" data-tip="轻点触发Q弹音浪 · 移动或拖拽鼠标控制树木摆动" aria-label="MochiTree 展签">
+  <div id="editorialPlaque" role="button" tabindex="0" data-tip="轻点奶蛙听它哈哈大笑 · 拖拽鼠标转动视角" aria-label="MochiTree 展签">
     <div class="plaque-top-row">
       <span class="plaque-serif-title">MochiTree</span>
       <span class="plaque-edition-tag">第四号工坊</span>
@@ -2174,7 +2174,95 @@
           playFoley('celesta', noteIdx / PENTATONIC_HZ.length);
         }
 
-        return { unlockAndEnable, toggle, playFoley, playCarolStep };
+        // ---- 奶蛙标志性「哈哈哈」笑声：纯 Web Audio 实时合成，不加载任何音频文件 ----
+        // LAUGH-SYNTH-START
+        let laughNoiseBuf = null;
+        let lastLaughAt = -100;
+
+        function getLaughNoise(ac) {
+          if (laughNoiseBuf) return laughNoiseBuf;
+          const len = Math.max(1, Math.floor(ac.sampleRate * 0.2));
+          const buf = ac.createBuffer(1, len, ac.sampleRate);
+          const d = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.6);
+          }
+          laughNoiseBuf = buf;
+          return buf;
+        }
+
+        // 三声「哈-哈-哈」：锯齿波声带源 -> /a/ 元音三段共振峰 -> 起音气声
+        function playLaugh(pitchNorm = 0.5) {
+          if (!enabled) return;
+          const ac = ensureCtx();
+          if (!ac) return;
+          const now = ac.currentTime;
+          if (now - lastLaughAt < 0.22) return;   // 连点节流，免得叠成一团噪音
+          lastLaughAt = now;
+
+          const p = Math.max(0, Math.min(1, pitchNorm));
+          const base = 300 + p * 92;               // 每只奶蛙嗓音略有高低
+          const master = ac.createGain();
+          master.gain.value = 0.30;
+          master.connect(ac.destination);
+
+          // 音高与时长：最后一声更低更长，像笑到岔气
+          const syllables = [
+            { mul: 1.00, dur: 0.098 },
+            { mul: 0.94, dur: 0.094 },
+            { mul: 0.86, dur: 0.132 }
+          ];
+          let t = now + 0.014;
+
+          syllables.forEach((syl) => {
+            const f0 = base * syl.mul;
+
+            const osc = ac.createOscillator();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(f0 * 1.06, t);
+            osc.frequency.exponentialRampToValueAtTime(f0 * 0.90, t + syl.dur);
+
+            const env = ac.createGain();
+            env.gain.setValueAtTime(0.0001, t);
+            env.gain.linearRampToValueAtTime(0.85, t + 0.011);
+            env.gain.setValueAtTime(0.85, t + syl.dur * 0.42);
+            env.gain.exponentialRampToValueAtTime(0.0006, t + syl.dur);
+
+            // /a/ 的三个共振峰，整体略微抬高，听起来更奶气
+            [[780, 7.0, 1.00], [1180, 9.0, 0.62], [2600, 11.0, 0.26]].forEach((band) => {
+              const bp = ac.createBiquadFilter();
+              bp.type = 'bandpass';
+              bp.frequency.value = band[0] * (0.94 + p * 0.14);
+              bp.Q.value = band[1];
+              const bg = ac.createGain();
+              bg.gain.value = band[2] * 4.2;
+              env.connect(bp).connect(bg).connect(master);
+            });
+            osc.connect(env);
+
+            // 起音那一下「h」的气声
+            const noise = ac.createBufferSource();
+            noise.buffer = getLaughNoise(ac);
+            const nf = ac.createBiquadFilter();
+            nf.type = 'bandpass';
+            nf.frequency.value = 1450;
+            nf.Q.value = 0.9;
+            const ng = ac.createGain();
+            ng.gain.setValueAtTime(0.0001, t);
+            ng.gain.linearRampToValueAtTime(0.30, t + 0.010);
+            ng.gain.exponentialRampToValueAtTime(0.0008, t + 0.055);
+            noise.connect(nf).connect(ng).connect(master);
+            noise.start(t);
+            noise.stop(t + 0.09);
+
+            osc.start(t);
+            osc.stop(t + syl.dur + 0.02);
+            t += syl.dur + 0.058;
+          });
+        }
+        // LAUGH-SYNTH-END
+
+        return { unlockAndEnable, toggle, playFoley, playCarolStep, playLaugh };
       })();
 
       // =========================================================================
@@ -3978,6 +4066,7 @@
         spawnStardustBurst(wp, 16, Math.random() > 0.5);
         SoundEngine.playFoley('bounce', item.hNorm);
         SoundEngine.playFoley('celesta', item.hNorm);
+        SoundEngine.playLaugh(item.hNorm);
       }
 
       function syncNavigationUI() {
