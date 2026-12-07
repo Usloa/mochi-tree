@@ -2,6 +2,8 @@
 
 一棵挂着 64 只麻薯青蛙的 3D 装置艺术页。单文件 HTML，打开就是极光穹顶、镜面湖与星光夜庭。
 
+> 本仓库为个人公网展示用途的副本，原始项目来自 [xjsbx8/mochi-tree](https://github.com/xjsbx8/mochi-tree)，作者 xjsbx8，MIT 许可。所有创意与实现版权归原作者所有，如需 Star 请点原仓库。
+
 [![GitHub stars](https://img.shields.io/github/stars/xjsbx8/mochi-tree?style=flat-square&labelColor=0b0b0d&color=e6cfa3)](https://github.com/xjsbx8/mochi-tree/stargazers)
 [![License](https://img.shields.io/badge/license-MIT-e6cfa3?style=flat-square&labelColor=0b0b0d)](LICENSE)
 
